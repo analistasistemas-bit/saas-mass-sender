@@ -1,0 +1,7 @@
+[Unit]
+Description=Vigia da sessao WhatsApp do wa-bridge
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wa-bridge-watchdog.sh
