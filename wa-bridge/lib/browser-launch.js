@@ -45,6 +45,8 @@ function buildPuppeteerLaunchOptions({ headlessEnv, executableOverride, bundledE
       '--metrics-recording-only',
       '--no-first-run',
       '--safebrowsing-disable-auto-update',
+      // Evita o laco 'net_error -178' (TLS 1.3 early data rejeitado) que prende a sessao em opening.
+      '--disable-features=EnableTLS13EarlyData',
     ],
   };
 }

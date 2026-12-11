@@ -99,6 +99,22 @@ function normalizePhone(phone) {
   return String(phone || '').replace(/\D/g, '');
 }
 
+// Falha de envio no log: etapa + erro. Sem o texto da mensagem; do telefone, so os 4 ultimos digitos.
+function logSendFailure(route, step, phone, startedAt, error) {
+  const clean = (value) => String(value || '').replace(/\d{8,}/g, '***').slice(0, 800);
+  track('send_failed', {
+    route,
+    step,
+    phoneTail: String(phone).slice(-4),
+    name: (error && error.name) || null,
+    message: clean(error && error.message ? error.message : error),
+    stack: clean(error && error.stack),
+    state: state.state,
+    elapsedMs: Date.now() - startedAt,
+    uptimeS: Math.round(process.uptime()),
+  });
+}
+
 async function buildClient(options = {}) {
   const executableOverride = String(process.env.WA_EXECUTABLE_PATH || '').trim();
   const launch = buildPuppeteerLaunchOptions({
@@ -463,13 +479,18 @@ app.post('/messages/send-text', authMiddleware, async (req, res) => {
     return;
   }
 
+  const startedAt = Date.now();
+  let step = 'get_client';
   try {
     const client = await getClient();
+    step = 'resolve_number';
     const chatId = await resolveChatIdForPhone(client, phone);
+    step = 'send_message';
     await client.sendMessage(chatId, text);
     state.lastError = null; // Limpa erro se o envio funcionou
     res.json({ ok: true, chatId });
   } catch (error) {
+    logSendFailure('send-text', step, phone, startedAt, error);
     state.lastError = String(error && error.message ? error.message : error);
     const statusCode = Number(error && error.statusCode ? error.statusCode : 502);
     res.status(statusCode).json({ ok: false, message: state.lastError, state: state.state });
@@ -491,15 +512,21 @@ app.post('/messages/send-media', authMiddleware, async (req, res) => {
     return;
   }
 
+  const startedAt = Date.now();
+  let step = 'get_client';
   try {
     const client = await getClient();
+    step = 'resolve_number';
     const chatId = await resolveChatIdForPhone(client, prepared.phone);
+    step = 'build_media';
     const media = new MessageMedia(prepared.mimetype, prepared.data, prepared.filename, prepared.filesize);
     const options = buildSendMediaOptions(prepared);
+    step = 'send_message';
     await client.sendMessage(chatId, media, options);
     state.lastError = null;
     res.json({ ok: true, chatId, filename: prepared.filename, mimetype: prepared.mimetype });
   } catch (error) {
+    logSendFailure('send-media', step, prepared.phone, startedAt, error);
     state.lastError = String(error && error.message ? error.message : error);
     const statusCode = Number(error && error.statusCode ? error.statusCode : 502);
     res.status(statusCode).json({ ok: false, message: state.lastError, state: state.state });

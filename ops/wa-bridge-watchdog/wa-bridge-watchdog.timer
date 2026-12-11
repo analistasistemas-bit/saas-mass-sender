@@ -1,0 +1,9 @@
+[Unit]
+Description=Roda o vigia do wa-bridge a cada 2 minutos
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target
